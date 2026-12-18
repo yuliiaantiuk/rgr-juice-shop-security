@@ -1,0 +1,42 @@
+%% DFD моделі загроз OWASP Juice Shop v17.1.1 (РГР, варіант 1). Нотація Mermaid.
+flowchart LR
+    %% Зовнішні сутності (недовірена зона)
+    guest([Відвідувач / Клієнт<br/>браузер, Angular SPA<br/>JWT у localStorage+cookie]):::ext
+    admin([Адміністратор<br/>браузер, роль admin]):::ext
+
+    %% Межа довіри 1: серверний застосунок Node.js / Express (монолiт)
+    subgraph TB1[Межа довіри 1: застосунок Node.js / Express]
+        web[Веб-сервер статики<br/>віддача Angular SPA]
+        api[REST API<br/>маршрути /rest, /api; Sequelize ORM]
+        auth[Модуль автентифікації lib/insecurity<br/>логін, видача/перевірка JWT RS256<br/>приватний ключ вшито в код]
+    end
+
+    %% Межа довіри 2: сховище даних на хості контейнера
+    subgraph TB2[Межа довіри 2: сховище даних]
+        db[(SQLite + Sequelize<br/>users, baskets, cards, addresses,<br/>feedback, securityAnswers, wallet)]
+        nosql[(NoSQL MarsDB<br/>відгуки про товари)]
+        files[(Файлове сховище<br/>ftp/ завантаження, uploads/ скарги)]
+        keys[(encryptionkeys/<br/>публічний ключ jwt.pub, premium.key)]
+        logs[(Журнал доступу / аудиту)]
+    end
+
+    %% Потоки через межу довіри 1 (клієнт - сервер)
+    guest -->|F1: HTTP GET статики SPA| web
+    web -->|F2: Angular бандл HTML/JS/CSS| guest
+    guest -->|F3: POST /rest/user/login email+пароль| auth
+    auth -->|F4: JWT-токен RS256| guest
+    guest -->|F5: HTTP+Bearer JWT запити кошик/замовлення/профіль| api
+    api -->|F6: JSON-відповіді з даними| guest
+    admin -->|F7: HTTP+JWT адмін-запити /api/Users, administration| api
+    api -->|F8: JSON дані користувачів та замовлень| admin
+    files -->|F9: віддача файлів /ftp| guest
+
+    %% Потоки через межу довіри 2 (логіка - сховище)
+    api -->|F10: SQL читання/запис| db
+    db -->|F11: записи БД| api
+    api -->|F12: читання/запис відгуків| nosql
+    api -->|F13: запис завантажених файлів скарг| files
+    auth -->|F14: читання публічного ключа jwt.pub| keys
+    api -->|F15: запис подій доступу| logs
+
+    classDef ext stroke:#333,stroke-width:1px;

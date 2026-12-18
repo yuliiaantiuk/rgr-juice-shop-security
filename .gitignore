@@ -1,0 +1,17 @@
+juice-shop-src/
+code/
+**/node_modules/
+
+# Бінарники інструментів
+*.exe
+gitleaks
+
+# Python
+__pycache__/
+*.pyc
+
+# ОС / редактор
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
